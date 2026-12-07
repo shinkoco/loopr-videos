@@ -348,9 +348,10 @@ def ring_layer(p, size=150, ss=3):
     """Anneau LOOPR qui se remplit (p de 0 à 1) : le O devient un compteur."""
     S = size * ss; img = Image.new("RGBA", (S, S), (0, 0, 0, 0)); d = ImageDraw.Draw(img)
     m, wd = 12 * ss, 17 * ss
-    d.ellipse([m, m, S - m, S - m], outline=(255, 255, 255, 90), width=wd)
+    d.ellipse([m - 3 * ss, m - 3 * ss, S - m + 3 * ss, S - m + 3 * ss], outline=NAVY + (150,), width=wd + 6 * ss)   # halo marine : lisible sur tout fond
+    d.ellipse([m, m, S - m, S - m], outline=(255, 255, 255, 235), width=wd)                                        # piste blanche
     if p > 0.004:
-        d.arc([m, m, S - m, S - m], -90, -90 + 360 * p, fill=(255, 255, 255, 255), width=wd)
+        d.arc([m, m, S - m, S - m], -90, -90 + 360 * p, fill=BLUE + (255,), width=wd)                             # progression bleue
     return img.resize((size, size), Image.LANCZOS)
 
 
