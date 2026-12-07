@@ -1,0 +1,39 @@
+{
+ "updated": "2026-12-07T20:00+01:00",
+ "date_label": "Lundi 7 décembre",
+ "alerts": [],
+ "channel": {
+  "name": "LOOPR",
+  "headline": [
+   "LOOPR ",
+   "en lancement"
+  ],
+  "summary": "Compte reconverti en chaîne de clips anglais pour Content Rewards ; première production au prochain passage.",
+  "kpis": [
+   {
+    "platform": "TikTok",
+    "label": "Vues",
+    "detail": "7 derniers jours",
+    "value": null,
+    "unit": "vues",
+    "bar": 0
+   }
+  ],
+  "followers": {
+   "label": "Abonnés TikTok",
+   "value": null,
+   "goal": 1000
+  },
+  "today": [],
+  "upcoming": [],
+  "trend": {
+   "labels": [],
+   "series": []
+  },
+  "videos": [],
+  "notes": [
+   "Charte LOOPR validée ; avatar, bannière et nom affiché à changer sur @drmetrix."
+  ],
+  "analyses": []
+ }
+}
