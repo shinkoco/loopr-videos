@@ -25,7 +25,7 @@ Recherche YouTube sans téléchargement autorisée : `yt-dlp --flat-playlist --p
 ## Production (chaque jour, 3 vidéos)
 1. `pip install --break-system-packages faster-whisper opencv-python-headless yt-dlp` ; ffmpeg présent.
 2. Pour chaque source : `python3 tools/transcribe.py <fichier> > mots.txt`, lecture de `<id>.info.json` (`heatmap` = passages les plus revus), choix du meilleur passage. Plusieurs extraits sans recouvrement par source possibles ; noter chacun dans `published.json`.
-3. Écrire `clips/AAAA-MM-JJ/<slug>.json` (format en tête de `tools/make_loopr.py`), puis `nohup python3 tools/make_loopr.py spec.json out.mp4` (2-5 min).
+3. Écrire `clips/AAAA-MM-JJ/<slug>.json` (format en tête de `tools/make_loopr.py` ; mettre `"n"` = numéro du clip du jour ; habillage « loop » : anneau de progression, sous-titres mot par mot en majuscules avec le mot prononcé surligné en bleu), puis `nohup python3 tools/make_loopr.py spec.json out.mp4` (2-5 min).
 4. Contrôle : durée (ffprobe) et UNE planche de 6 images (ffmpeg tile) : sous-titres complets, pas de visage coupé, rien dans les zones TikTok.
 5. Hébergement : branche `publish` orpheline (vidéos des 2 derniers jours seulement) : `git checkout --orphan publish-tmp`, `git rm -rfq --cached .`, ajouter `AAAA-MM-JJ/*.mp4`, commit, `git push -f origin publish-tmp:publish`, revenir sur main. URL : `https://raw.githubusercontent.com/shinkoco/loopr-videos/publish/AAAA-MM-JJ/<slug>.mp4` ; attendre 200.
 

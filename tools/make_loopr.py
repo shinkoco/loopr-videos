@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""LOOPR — montage d'un extrait en 9:16 (écran divisé / plein écran / plan entier), sous-titres anglais, charte LOOPR.
+"""LOOPR — montage d'un extrait en 9:16 (écran divisé / plein écran / plan entier), sous-titres mot par mot, anneau de progression (habillage « loop »), charte LOOPR.
 
 Usage : python3 tools/make_loopr.py spec.json out.mp4
 
@@ -8,6 +8,7 @@ spec.json :
   "src": "src.mp4", "start": 0.0, "end": 64.0,
   "region": [x, y, w, h],          # optionnel : zone utile de la source
   "hook": "You never *planned* for this",   # optionnel : citation EXACTE ; *mot* = surligné. Absent = pas d'écran d'accroche
+  "n": 7,                          # optionnel : numéro du clip du jour, affiché « CLIP 07 »
   "source": "Show / Creator",      # optionnel, affiché sous le logo (crédit)
   "captions": [[0.0, 2.1, "so we're talking *money*"], ...],   # temps relatifs à start
   "hook_secs": 3.0, "end_secs": 3.0, "end_card": true
@@ -225,7 +226,7 @@ def scene_cuts(spec, rx, ry, rw, rh):
     return [0.0] + [c for c in cuts if c > 0.3] + [t1 - t0]
 
 
-def render_base(spec, out):
+def render_base(spec, out, compose=None):
     """Décision PAR PLAN (entre deux coupures) pour une image stable, sans saut ni image figée :
     - 2 visages dans le plan : écran divisé (gauche en haut, droite en bas) ;
     - 1 visage : plein écran sur la personne ;
@@ -304,6 +305,8 @@ def render_base(spec, out):
             out_f = full_from(fr, *c[0])
         else:
             out_f = wide_full(fr)
+        if compose:
+            out_f = compose(out_f, t)
         ff.stdin.write(out_f.tobytes())
     dec.stdout.close(); ff.stdin.close(); ff.wait()
 
@@ -325,39 +328,117 @@ def run(cmd):
     subprocess.run(cmd, check=True)
 
 
+# ---------- habillage « loop » (option 3 validée le 07/12) ----------
+def _np(img):
+    a = np.array(img.convert("RGBA"))
+    return a[:, :, [2, 1, 0, 3]].astype(np.float32)      # BGRA
+
+
+def _blend(frame, layer, x, y):
+    h, w = layer.shape[:2]
+    h = min(h, frame.shape[0] - y); w = min(w, frame.shape[1] - x)
+    if h <= 0 or w <= 0:
+        return
+    al = layer[:h, :w, 3:4] / 255.0
+    reg = frame[y:y + h, x:x + w].astype(np.float32)
+    frame[y:y + h, x:x + w] = (reg * (1 - al) + layer[:h, :w, :3] * al).astype(np.uint8)
+
+
+def ring_layer(p, size=150, ss=3):
+    """Anneau LOOPR qui se remplit (p de 0 à 1) : le O devient un compteur."""
+    S = size * ss; img = Image.new("RGBA", (S, S), (0, 0, 0, 0)); d = ImageDraw.Draw(img)
+    m, wd = 12 * ss, 17 * ss
+    d.ellipse([m, m, S - m, S - m], outline=(255, 255, 255, 90), width=wd)
+    if p > 0.004:
+        d.arc([m, m, S - m, S - m], -90, -90 + 360 * p, fill=(255, 255, 255, 255), width=wd)
+    return img.resize((size, size), Image.LANCZOS)
+
+
+def tag_static(spec):
+    img = Image.new("RGBA", (700, 170), (0, 0, 0, 0)); d = ImageDraw.Draw(img)
+    wm = brand.wordmark(120); sc = 46 / wm.height
+    wm = wm.resize((int(wm.width * sc), 46), Image.LANCZOS)
+    img.alpha_composite(wm, (170, 28))
+    label = ("CLIP %02d · " % spec["n"] if spec.get("n") else "") + "WATCH IT AGAIN"
+    d.text((172, 88), label, font=font(26, 700), fill=ICE, stroke_width=3, stroke_fill=NAVY)
+    if spec.get("source"):
+        d.text((172, 124), spec["source"].upper(), font=font(24, 700), fill=WHITE, stroke_width=3, stroke_fill=NAVY)
+    return img
+
+
+def make_composer(spec, dur, hook_s):
+    CX, CY = SAFE_L, SAFE_T
+    tag = _np(tag_static(spec)); rings = {}
+    hook = None
+    if spec.get("hook"):
+        hp = tempfile.mktemp(suffix=".png"); hook_png(spec, hp)
+        full = np.array(Image.open(hp).convert("RGBA"))
+        ys = np.where(full[:, :, 3].max(axis=1) > 0)[0]
+        hook = (ys[0], _np(Image.fromarray(full[ys[0]:ys[-1] + 1])))
+    caps = sorted(spec.get("captions", []))
+    ends = [min(b, caps[i + 1][0] - 0.02) if i + 1 < len(caps) else b for i, (a, b, _) in enumerate(caps)]
+    words = []
+    for (a, b, text), e in zip(caps, ends):
+        toks = tokens(text); wts = [len(w) + 2 for w, _ in toks]; tot = sum(wts); t0 = max(a, hook_s); acc = 0; sl = []
+        for (w, hl), wt in zip(toks, wts):
+            sl.append((t0 + (e - t0) * acc / tot, t0 + (e - t0) * (acc + wt) / tot)); acc += wt
+        words.append((t0, e, toks, sl))
+    cache = {}
+    fnt = font(92)
+    tmp = ImageDraw.Draw(Image.new("RGBA", (10, 10)))
+
+    def cap_layer(ci, wi):
+        key = (ci, wi)
+        if key in cache:
+            return cache[key]
+        toks = words[ci][2]
+        up = [(w.upper(), hl) for w, hl in toks]
+        lines = layout(tmp, up, fnt, 780)[:3]
+        lh = 118
+        img = Image.new("RGBA", (W, len(lines) * lh + 40), (0, 0, 0, 0)); d = ImageDraw.Draw(img)
+        sp = d.textlength(" ", font=fnt); idx = 0; y = 10
+        for line in lines:
+            x = 130
+            for w, hl, tw in line:
+                if idx == wi:
+                    d.rectangle([x - 14, y + 8, x + tw + 14, y + lh - 6], fill=BLUE + (255,))
+                d.text((x, y), w, font=fnt, fill=ICE if hl else WHITE, stroke_width=11, stroke_fill=NAVY)
+                x += tw + sp; idx += 1
+            y += lh
+        cache[key] = _np(img)
+        return cache[key]
+
+    def compose(frame, t):
+        if spec.get("brand", True):
+            q = min(int(t / dur * 60), 60)
+            if q not in rings:
+                rings[q] = _np(ring_layer(q / 60))
+            _blend(frame, rings[q], CX, CY)
+            _blend(frame, tag, CX, CY - 10)
+            if hook is not None and t < hook_s:
+                _blend(frame, hook[1], 0, int(hook[0]))
+            bar = frame[1892:1912]
+            bar[:] = (bar * 0.72 + 255 * 0.28).astype(np.uint8)
+            bar[:, :int(W * t / dur)] = (BLUE[2], BLUE[1], BLUE[0])
+        for ci, (a, e, toks, sl) in enumerate(words):
+            if a <= t < e:
+                wi = max(i for i, (s0, s1) in enumerate(sl) if s0 <= t or i == 0)
+                _blend(frame, cap_layer(ci, wi), 0, 1130)
+                break
+        return frame
+    return compose
+
+
 def main(spec_path, out):
     global FPS
     spec = json.load(open(spec_path))
-    # même cadence que la source (25 ou 30 i/s) : sinon des images sont dupliquées et ça saccade
     _fps = cv2.VideoCapture(spec["src"]).get(cv2.CAP_PROP_FPS) or 30
     FPS = 25 if abs(_fps - 25) < 1 else (24 if abs(_fps - 24) < 0.5 else 30)
     tmp = tempfile.mkdtemp(prefix="loopr_")
     hook_s, end_s = (spec.get("hook_secs", 3.0) if spec.get("hook") else 0.0), spec.get("end_secs", 3.0)
-    base = os.path.join(tmp, "base.mp4")
-    render_base(spec, base)
-    inputs, filt, last, k = ["-i", base], [], "0:v", 1
-    if spec.get("brand", True):
-        tag_png(spec, os.path.join(tmp, "tag.png")); inputs += ["-i", os.path.join(tmp, "tag.png")]
-        if spec.get("hook"):
-            hook_png(spec, os.path.join(tmp, "hook.png")); inputs += ["-i", os.path.join(tmp, "hook.png")]
-            filt += [f"[0:v][1:v]overlay=0:0:enable='gte(t,{hook_s})'[v2]", f"[v2][2:v]overlay=0:0:enable='lt(t,{hook_s})'[v3]"]
-            last, k = "v3", 3
-        else:
-            filt += ["[0:v][1:v]overlay=0:0[v2]"]; last, k = "v2", 2
-    caps = sorted(spec.get("captions", []))
-    for i, (a, b, text) in enumerate(caps):
-        if i + 1 < len(caps):
-            b = min(b, caps[i + 1][0] - 0.02)
-        p = os.path.join(tmp, f"c{i}.png")
-        caption_png(text, p)
-        inputs += ["-i", p]
-        filt.append(f"[{last}][{k + i}:v]overlay=0:{PH + 40}:enable='between(t,{max(a, hook_s)},{b})'[c{i}]")
-        last = f"c{i}"
-    if last == "0:v":
-        filt.append("[0:v]null[c0]"); last = "c0"
+    dur = spec["end"] - spec["start"]
     clip = os.path.join(tmp, "clip.mp4")
-    run(["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", ";".join(filt), "-map", f"[{last}]", "-map", "0:a",
-         "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-c:a", "copy", clip])
+    render_base(spec, clip, make_composer(spec, dur, hook_s))
     if not spec.get("end_card", True):
         os.replace(clip, out); print("OK", out); return
     end_png(os.path.join(tmp, "end.png"))
