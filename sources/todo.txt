@@ -1,2 +1,6 @@
 # Sources à télécharger (remplies par la tâche LOOPR ; téléchargées par le script Mac sources).
 # Format : identifiant | lien | auto | auto  (vidéo entière, 25 min max)
+hotones-glaser-wong | https://www.youtube.com/watch?v=rYXO3ahJPZA | auto | auto
+hotones-kim-paulson | https://www.youtube.com/watch?v=-lgKoe0CMOM | auto | auto
+ich-ai-bubble | https://www.youtube.com/watch?v=bHxz39GafO0 | auto | auto
+ich-schiff-saylor | https://www.youtube.com/watch?v=Mlqi6I5arLM | auto | auto

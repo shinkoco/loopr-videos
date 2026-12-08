@@ -1,7 +1,9 @@
 {
- "updated": "2026-12-07T20:00+01:00",
- "date_label": "Lundi 7 décembre",
- "alerts": [],
+ "updated": "2026-12-08T20:00+01:00",
+ "date_label": "Mardi 8 décembre",
+ "alerts": [
+  "LOOPR : aucune source (release « sources » absente) — lancer le script Mac sources."
+ ],
  "channel": {
   "name": "LOOPR",
   "headline": [
@@ -32,7 +34,8 @@
   },
   "videos": [],
   "notes": [
-   "Charte LOOPR validée ; avatar, bannière et nom affiché à changer sur @drmetrix."
+   "Charte LOOPR validée ; avatar, bannière et nom affiché à changer sur @drmetrix.",
+   "08/12 : 4 liens ajoutés à sources/todo.txt (Hot Ones, Iced Coffee Hour). Campagnes Content Rewards non revérifiées (site inaccessible). À soumettre à Content Rewards : aucun post aujourd'hui."
   ],
   "analyses": []
  }
