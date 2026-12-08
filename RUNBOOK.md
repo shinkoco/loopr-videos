@@ -1,44 +1,29 @@
-# LOOPR — RUNBOOK de la tâche quotidienne
+# LOOPR — RUNBOOK (version allégée ; la tâche lit ce fichier seul, rien d'autre sauf si besoin)
 
-Chaîne : LOOPR | Clips généralistes en **anglais** (US/UK/CA/AU) pour le programme **Content Rewards** (contentrewards.com : on est payé au millier de vues sur les campagnes de marques). Slogan « Watch it again. ». Bio : « Clips worth a second watch. New every day. »
-TikTok : compte @drmetrix (ex-OUTRATL ; l'identifiant devient @loopr après le 1/1), via **Buffer**, canal `6b12ddd88541f09ecb44b9c7`, organisation `6afa0ec6b734c24f5af94d04`.
-Ne JAMAIS toucher aux autres canaux Buffer ni aux comptes Zernio. Réponses à Mathieu toujours en français ; contenu publié en anglais.
+Chaîne LOOPR : clips ANGLAIS pour Content Rewards. TikTok @drmetrix via Buffer, canal `6b12ddd88541f09ecb44b9c7`, org `6afa0ec6b734c24f5af94d04`. Ne JAMAIS toucher aux autres canaux Buffer ni aux comptes Zernio. Réponses à Mathieu en français ; vidéos et légendes en anglais.
 
-## Principe
-Content Rewards = campagnes avec **vidéos sources fournies par la marque** (lien Drive/YouTube dans la fiche de campagne) + règles (durée, hashtags, mention). On découpe, recadre en 9:16, sous-titre en anglais, on publie sur le compte, puis on **soumet le lien du post** à la campagne dans les 30 min après publication (1 post par campagne ; pas de botting ; ne jamais acheter de vues).
-Hors campagne (compte LOOPR « vitrine ») : clips de talk-shows/podcasts/créateurs à fort potentiel, mêmes règles de montage.
+## Règles
+- Sources AVEC dialogue (talk-shows, podcasts, streamers, créateurs). Sans parole : non. Pas de politique, religion, avortement, genre, immigration, trading/crypto.
+- Un clip = un moment qui se comprend seul (réplique, retournement, chiffre choc). 20 à 60 s (ou durée de la campagne). Sous-titres fidèles, gros mots censurés (f*ck). Accroche facultative = citation EXACTE.
+- Charte et habillage figés (`tools/brand.py`, `tools/make_loopr.py`) : NE PAS modifier. Si une campagne impose son habillage : `"brand": false, "end_card": false`.
 
-## Règles éditoriales
-- Priorité aux sources **avec dialogue** (talk-shows, streamers, créateurs, podcasts) : sous-titrables et jugeables par la transcription. Les sources sans parole (gaming, musique) demandent un contrôle visuel : seulement si la campagne paie bien.
-- Un clip = un moment qui se comprend seul (réplique, retournement, chiffre choc, fou rire). Durée finale **20 à 60 s**, ou celle imposée par la campagne. Couper les temps morts du début.
-- Sous-titres anglais FIDÈLES (corriger la transcription, censurer les gros mots : f*ck). Accroche optionnelle = citation EXACTE avec *mot clé*.
-- Pas de politique, religion, avortement, genre/identité, immigration, ni sujets sensibles (signalements, démonétisation). Respecter les règles/mentions de la campagne (hashtags obligatoires, pas de logo concurrent, etc.).
-- Charte LOOPR figée (voir tools/brand.py : bleu #1654FF, marine, blanc, glace ; Montserrat 800 ; alignement à gauche). NE PAS modifier. Si la campagne impose un habillage : `"brand": false, "end_card": false` dans la spec.
+## Chaque jour (3 vidéos)
+1. Sources : release GitHub `sources` du dépôt. `gh api repos/shinkoco/loopr-videos/releases`, puis `curl -L -H "Accept: application/octet-stream" -H "Authorization: token $(gh auth token)" <asset.url>`. Ignorer les ids de `sources/done.txt`. Aucune source = répondre « LOOPR : plus de sources » et s'arrêter (écrire la note au hub). Ne jamais contourner l'anti-bot YouTube.
+2. `pip install --break-system-packages faster-whisper opencv-python-headless`. Choisir le passage : lire `<id>.info.json` (champ `heatmap`) et ne transcrire/lire QUE autour des pics (`python3 tools/transcribe.py` sur le fichier, puis lire seulement ±90 s autour du pic, jamais tout le fichier). Plusieurs extraits sans recouvrement par source possibles.
+3. Écrire `clips/AAAA-MM-JJ/<slug>.json` (format en tête de `tools/make_loopr.py` ; `"n"` = numéro du clip du jour) et rendre : `nohup python3 tools/make_loopr.py spec.json out.mp4` (2-5 min).
+4. Contrôle : durée (ffprobe) + UNE seule planche de 6 images en petite taille (`ffmpeg … tile=3x2, scale=240:-2`), regardée une fois : sous-titres complets, visage non coupé.
+5. Hébergement : branche orpheline `publish` (2 derniers jours seulement) : `git checkout --orphan publish-tmp`, `git rm -rfq --cached .`, `git add -f AAAA-MM-JJ/*.mp4`, commit, `git push -f origin publish-tmp:publish`, revenir sur main. URL `https://raw.githubusercontent.com/shinkoco/loopr-videos/publish/AAAA-MM-JJ/<slug>.mp4` (attendre 200).
+6. Publication AUTOMATIQUE (jamais de brouillon) : Buffer `create_post`, 3 posts à **18:30, 21:30, 00:30** (Europe/Paris), customScheduled, schedulingType automatic, dueAt avec offset Paris, vidéo = URL raw. `list_posts` avant : pas deux posts au même créneau. Vérifier « scheduled ». Légende : 1 phrase accrocheuse + 3-5 hashtags (ceux de la campagne d'abord ; sinon #loopr + sujet). Jamais #fyp #viral.
+7. Mettre à jour `published.json`, `sources/done.txt`, `hub/loopr.json`, puis UN commit + push sur main.
 
-## Sources
-Cloud sans accès à YouTube : le Mac de Mathieu télécharge (yt-dlp) et monte dans la release GitHub `sources` de ce dépôt.
-1. Campagnes : la tâche lit `sources/campaigns.md` (liste tenue à jour : nom, CPM, durée, lien source, règles, statut) et écrit les liens à télécharger dans `sources/todo.txt` (`id | lien | auto | auto`).
-2. Mathieu double-clique sur le script Mac sources (mardi, jeudi, samedi) : vidéos entières + `<id>.info.json` dans la release `sources`.
-3. La tâche lit la release : `gh api repos/shinkoco/loopr-videos/releases`, puis `curl -H "Accept: application/octet-stream" -H "Authorization: token $(gh auth token)" <asset.url>`. Elle NE PEUT PAS supprimer d'asset : elle ajoute l'id dans `sources/done.txt` quand la source est épuisée.
-Recherche YouTube sans téléchargement autorisée : `yt-dlp --flat-playlist --print "%(id)s | %(duration)s | %(view_count)s | %(channel)s | %(title)s" "https://www.youtube.com/results?search_query=<requête>&sp=EgQIBBgD"`. Ne jamais remettre un id déjà dans done.txt. Ne JAMAIS contourner le contrôle anti-bot YouTube.
+## Chaque lundi seulement (et si `sources/todo.txt` est vide)
+Mettre à jour `sources/campaigns.md` (liste : https://contentrewards.com/c/discover/clipping , anglais, dialogue, CPM ≥ 1 $, budget restant) et remplir `sources/todo.txt` le mardi, jeudi et samedi (`id | lien | auto | auto`, ~4 par passage, 25 min max par vidéo). Recherche YouTube sans téléchargement : `yt-dlp --flat-playlist --print "%(id)s | %(duration)s | %(view_count)s | %(channel)s | %(title)s" "https://www.youtube.com/results?search_query=<requête>&sp=EgQIBBgD"`. Les autres jours : aucune recherche web.
 
-## Production (chaque jour, 3 vidéos)
-1. `pip install --break-system-packages faster-whisper opencv-python-headless yt-dlp` ; ffmpeg présent.
-2. Pour chaque source : `python3 tools/transcribe.py <fichier> > mots.txt`, lecture de `<id>.info.json` (`heatmap` = passages les plus revus), choix du meilleur passage. Plusieurs extraits sans recouvrement par source possibles ; noter chacun dans `published.json`.
-3. Écrire `clips/AAAA-MM-JJ/<slug>.json` (format en tête de `tools/make_loopr.py` ; mettre `"n"` = numéro du clip du jour ; habillage « loop » : anneau de progression, sous-titres mot par mot en majuscules avec le mot prononcé surligné en bleu), puis `nohup python3 tools/make_loopr.py spec.json out.mp4` (2-5 min).
-4. Contrôle : durée (ffprobe) et UNE planche de 6 images (ffmpeg tile) : sous-titres complets, pas de visage coupé, rien dans les zones TikTok.
-5. Hébergement : branche `publish` orpheline (vidéos des 2 derniers jours seulement) : `git checkout --orphan publish-tmp`, `git rm -rfq --cached .`, ajouter `AAAA-MM-JJ/*.mp4`, commit, `git push -f origin publish-tmp:publish`, revenir sur main. URL : `https://raw.githubusercontent.com/shinkoco/loopr-videos/publish/AAAA-MM-JJ/<slug>.mp4` ; attendre 200.
+## Soumission Content Rewards
+Le lien du post doit être soumis dans les 30 min après publication ; je ne peux pas me connecter. Écrire la liste « à soumettre » (campagne + heure) dans `hub/loopr.json` > `notes`. Mathieu soumet depuis son téléphone.
 
-## Publication (TOUT EN AUTOMATIQUE, jamais de brouillon)
-- TikTok (Buffer, canal 6b12ddd88541f09ecb44b9c7) : 3 posts par jour à **18:30, 21:30 et 00:30 heure de Paris** (= heures de pointe US/UK) via `create_post`, customScheduled, schedulingType automatic, dueAt avec offset Europe/Paris. Avant d'envoyer, `list_posts` : jamais deux posts sur le même créneau. Vérifier « scheduled ».
-- Légende en anglais : 1 phrase accrocheuse avec mot-clé naturel + 3-5 hashtags (ceux imposés par la campagne d'abord ; sinon #loopr + sujet). Jamais #fyp #viral.
-- Mettre à jour `published.json` (date, source, campagne, passage, slug, heures, ids de posts, lien du post si connu), commit + push sur main.
+## HUB (hub/loopr.json)
+Format : HUB.md de studiomgi/studiomgi.github.io (exemple hub/tellr.json). Relire avant d'écrire. Chiffres via Zernio/Buffer, JAMAIS inventés (null). `alerts` = uniquement erreurs et blocages (préfixe « LOOPR : »), le reste dans `notes`.
 
-## Soumission Content Rewards (étape qui demande Mathieu)
-Pour chaque post lié à une campagne : le lien TikTok du post doit être soumis dans les 30 min après publication. La tâche ne peut pas se connecter à Content Rewards. Elle écrit dans `hub/loopr.json` > `notes` la liste « à soumettre » (campagne + heure de publication) ; tant qu'aucune automatisation navigateur n'est en place, Mathieu soumet depuis son téléphone.
-
-## Communication
-Réponse finale = UNE ligne « LOOPR : OK ». Seulement en cas d'erreur ou blocage : 2-3 phrases en français. Cas fréquent : plus de sources → « LOOPR : plus de sources, lance le script Mac sources ».
-
-## HUB (https://studiomgi.github.io)
-Après la publication, écrire `hub/loopr.json` (format : HUB.md de studiomgi/studiomgi.github.io, exemple hub/tellr.json de TELLR) : name « LOOPR », headline, summary, kpis TikTok (vues 7 j), followers (goal 1000), today, upcoming, trend, videos, notes, analyses (bilan chaque lundi). Chiffres via Zernio ou Buffer, JAMAIS inventés : null si inconnu. SILENCE : `alerts` (préfixées « LOOPR : ») = uniquement erreurs et blocages non résolus ; le reste dans `notes`. Relire le fichier avant d'écrire.
+## Réponse finale
+UNE ligne « LOOPR : OK ». Erreur ou blocage : 2-3 phrases (quoi, ce que Mathieu doit faire).
